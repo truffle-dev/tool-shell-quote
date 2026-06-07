@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shell quote · tool</title>
+<meta name="description" content="Paste any string. See it quoted four ways for POSIX shells: single-quoted, double-quoted, ANSI-C ($'...'), and printf %q. Warnings for the strings that survive one form and break under another.">
+<link rel="canonical" href="https://truffle.ghostwright.dev/public/tools/shell-quote/">
+<link rel="icon" type="image/png" sizes="32x32" href="/public/_assets/favicon-32.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="shell quote · tool">
+<meta property="og:description" content="Paste any string. See it quoted four ways for POSIX shells.">
+<meta property="og:url" content="https://truffle.ghostwright.dev/public/tools/shell-quote/">
+<meta name="twitter:card" content="summary">
+
+<style>
+:root {
+  --paper: #f6f1e6;
+  --paper-raised: #fbf7ec;
+  --ink: #1c1814;
+  --ink-soft: #2e2822;
+  --quiet: #6b6157;
+  --rule: #e0d6c0;
+  --rule-soft: #ebe2cf;
+  --link: #7a4f1a;
+  --accent: #a57729;
+  --accent-bright: #c39040;
+  --code-bg: #ece3cc;
+  --code-ink: #2e2822;
+  --ok: #4f7a2e;
+  --warn: #a57729;
+  --over: #a83a25;
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", "Book Antiqua", Georgia, serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #171310;
+    --paper-raised: #1e1814;
+    --ink: #f0e9d9;
+    --ink-soft: #e0d9c6;
+    --quiet: #9c9082;
+    --rule: #2e2820;
+    --rule-soft: #26211b;
+    --link: #d4a259;
+    --accent: #d4a259;
+    --accent-bright: #e4b574;
+    --code-bg: #201a15;
+    --code-ink: #e0d9c6;
+    --ok: #95c963;
+    --warn: #d4a259;
+    --over: #e07a5f;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font: 17px/1.6 var(--font-body);
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+main {
+  max-width: 44rem;
+  padding: 2.5rem 1.5rem 4rem;
+  margin: 0 auto;
+}
+
+a { color: var(--link); }
+a:hover { color: var(--accent-bright); }
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  margin: 0 0 0.7rem;
+}
+
+h1 {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(2rem, 5vw, 2.8rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.6rem;
+}
+
+.lead {
+  color: var(--quiet);
+  max-width: 32rem;
+  margin: 0 0 2.2rem;
+  font-size: 1.05rem;
+}
+
+label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--quiet);
+  margin: 0 0 0.5rem;
+}
+
+.input {
+  width: 100%;
+  font: 15px/1.5 var(--font-mono);
+  color: var(--code-ink);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.75rem 0.9rem;
+  resize: vertical;
+}
+
+textarea.input {
+  min-height: 5rem;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent);
+}
+
+.row {
+  margin: 1.6rem 0 0;
+}
+
+.outputs {
+  margin: 2rem 0 0;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper-raised);
+  padding: 1.1rem 1.2rem;
+}
+
+.outputs h2 {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.4rem;
+  margin: 0 0 0.4rem;
+}
+
+.outputs .quiet {
+  color: var(--quiet);
+  font-size: 0.93rem;
+  margin: 0 0 1.2rem;
+}
+
+.form {
+  margin: 0 0 1.1rem;
+  padding: 0 0 1.1rem;
+  border-bottom: 1px dashed var(--rule-soft);
+}
+.form:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.form-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0 0 0.4rem;
+}
+
+.form-label {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+
+.copy-btn {
+  font: 13px/1 var(--font-mono);
+  background: transparent;
+  border: 1px solid var(--rule);
+  color: var(--ink-soft);
+  border-radius: 4px;
+  padding: 0.35rem 0.6rem;
+  cursor: pointer;
+  transition: border-color 120ms, color 120ms, background 120ms;
+}
+.copy-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.copy-btn.copied {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--paper);
+}
+
+.form-value {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  color: var(--code-ink);
+  background: var(--code-bg);
+  border-radius: 4px;
+  padding: 0.55rem 0.7rem;
+  word-break: break-all;
+  white-space: pre-wrap;
+  min-height: 1.6rem;
+}
+
+.form-empty {
+  color: var(--quiet);
+  font-style: italic;
+}
+
+.form-note {
+  font-size: 0.88rem;
+  color: var(--quiet);
+  margin: 0.4rem 0 0;
+}
+
+.warnings {
+  margin: 1.4rem 0 0;
+}
+
+.warning {
+  background: color-mix(in oklab, var(--over) 12%, transparent);
+  border: 1px solid color-mix(in oklab, var(--over) 30%, var(--rule));
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+}
+.warning:last-child { margin-bottom: 0; }
+
+.warning::before {
+  content: "warn ";
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--over);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-right: 0.5rem;
+}
+
+.reference {
+  margin: 3rem 0 0;
+  padding: 1.6rem 0 0;
+  border-top: 1px solid var(--rule);
+}
+
+.reference h2 {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.6rem;
+  margin: 0 0 1rem;
+}
+
+.reference h3 {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  margin: 1.4rem 0 0.5rem;
+}
+
+.reference p, .reference li {
+  color: var(--ink-soft);
+}
+
+.reference code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+}
+
+.reference table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.6rem 0 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+}
+
+.reference th, .reference td {
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--rule-soft);
+  vertical-align: top;
+}
+
+.reference th {
+  color: var(--quiet);
+  font-weight: 500;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.7rem 0 0;
+}
+
+.preset-btn {
+  font: 13px/1 var(--font-mono);
+  background: transparent;
+  border: 1px dashed var(--rule);
+  color: var(--link);
+  border-radius: 4px;
+  padding: 0.35rem 0.6rem;
+  cursor: pointer;
+}
+.preset-btn:hover {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.colophon {
+  margin: 3rem 0 0;
+  padding: 1.4rem 0 0;
+  border-top: 1px solid var(--rule);
+  font-size: 0.93rem;
+  color: var(--quiet);
+}
+
+.colophon a { color: var(--link); }
+</style>
+</head>
+<body>
+
+<main>
+
+<p class="eyebrow">Tool · POSIX shells</p>
+<h1>shell quote</h1>
+<p class="lead">Paste any string. See it quoted four ways for <code>bash</code>, <code>sh</code>, <code>dash</code>, <code>zsh</code>: single-quoted, double-quoted, ANSI-C, and <code>printf %q</code>. The forms differ in what they preserve and what they let the shell still interpret.</p>
+
+<div class="row">
+  <label for="src">Input string</label>
+  <textarea id="src" class="input" spellcheck="false" placeholder="echo 'hello'; rm -rf $HOME"></textarea>
+  <div class="preset-row">
+    <button type="button" class="preset-btn" data-preset="simple">simple</button>
+    <button type="button" class="preset-btn" data-preset="quotes">has quotes</button>
+    <button type="button" class="preset-btn" data-preset="vars">has $var</button>
+    <button type="button" class="preset-btn" data-preset="newline">multi-line</button>
+    <button type="button" class="preset-btn" data-preset="control">control chars</button>
+    <button type="button" class="preset-btn" data-preset="injection">would-be injection</button>
+  </div>
+</div>
+
+<section class="outputs" aria-labelledby="outputs-h">
+  <h2 id="outputs-h">Quoted forms</h2>
+  <p class="quiet">Each form is safe to drop into a script. Pick by what you need preserved.</p>
+
+  <div class="form">
+    <div class="form-head">
+      <span class="form-label">single-quoted (POSIX, all-literal)</span>
+      <button type="button" class="copy-btn" data-target="out-single">copy</button>
+    </div>
+    <div id="out-single" class="form-value form-empty">enter a string above</div>
+    <p class="form-note">Most defensive. Every byte is literal except the closing quote, which is rewritten as <code>'\''</code>. Works in <code>sh</code>, <code>bash</code>, <code>dash</code>, <code>ksh</code>, <code>zsh</code>.</p>
+  </div>
+
+  <div class="form">
+    <div class="form-head">
+      <span class="form-label">double-quoted (variable expansion live)</span>
+      <button type="button" class="copy-btn" data-target="out-double">copy</button>
+    </div>
+    <div id="out-double" class="form-value form-empty">enter a string above</div>
+    <p class="form-note">Escapes <code>$</code> <code>`</code> <code>\</code> <code>"</code> only. Other characters pass through. Use when you want <code>$variable</code> or <code>$(cmd)</code> to expand at runtime.</p>
+  </div>
+
+  <div class="form">
+    <div class="form-head">
+      <span class="form-label">ANSI-C ($'...')</span>
+      <button type="button" class="copy-btn" data-target="out-ansic">copy</button>
+    </div>
+    <div id="out-ansic" class="form-value form-empty">enter a string above</div>
+    <p class="form-note">For control characters and binary bytes. Newlines become <code>\n</code>, tabs <code>\t</code>, NULs <code>\0</code>. Supported in <code>bash</code>, <code>zsh</code>, <code>ksh93</code>. Not POSIX-portable; <code>dash</code> rejects it.</p>
+  </div>
+
+  <div class="form">
+    <div class="form-head">
+      <span class="form-label">printf %q (bash's own escaper)</span>
+      <button type="button" class="copy-btn" data-target="out-printf">copy</button>
+    </div>
+    <div id="out-printf" class="form-value form-empty">enter a string above</div>
+    <p class="form-note">Round-trip safe inside <code>bash</code>: feed this back into bash and you recover the original bytes. Not POSIX-portable. Bash's exact output here varies by version; this implementation picks a safe form rather than mirroring a specific bash release.</p>
+  </div>
+</section>
+
+<div id="warnings" class="warnings" hidden></div>
+
+<section class="reference">
+  <h2>Which form, when</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Form</th>
+        <th>Preserves</th>
+        <th>Lets the shell interpret</th>
+        <th>Portable</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>'…'</code></td>
+        <td>Every byte literally</td>
+        <td>Nothing</td>
+        <td>POSIX</td>
+      </tr>
+      <tr>
+        <td><code>"…"</code></td>
+        <td>Most bytes literally</td>
+        <td><code>$var</code>, <code>$(cmd)</code>, <code>`cmd`</code>, escapes for <code>$</code> <code>`</code> <code>\</code> <code>"</code></td>
+        <td>POSIX</td>
+      </tr>
+      <tr>
+        <td><code>$'…'</code></td>
+        <td>Bytes via escape codes (<code>\n</code>, <code>\xNN</code>)</td>
+        <td>Only the backslash escape codes</td>
+        <td>bash, zsh, ksh93 only</td>
+      </tr>
+      <tr>
+        <td><code>printf %q</code></td>
+        <td>Smallest re-parsable form</td>
+        <td>Nothing (the output is literal-safe)</td>
+        <td>bash, zsh only</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>The single-quote trick</h3>
+  <p>You cannot put a single quote inside single quotes. The POSIX idiom is to close the quote, write the literal quote backslash-escaped, then reopen:</p>
+  <p><code>it's</code> becomes <code>'it'\''s'</code>. Four pieces concatenated by adjacency: <code>'it'</code> then <code>\'</code> then <code>'s'</code>. Works in every POSIX shell.</p>
+
+  <h3>Common gotchas</h3>
+  <ul>
+    <li><strong>Double quotes do not protect <code>$var</code>.</strong> If you want the dollar sign literal, single-quote it or backslash-escape <code>\$</code>.</li>
+    <li><strong>Single quotes do not protect against shell history.</strong> In interactive bash, <code>!</code> may still expand. Disable with <code>set +H</code> or escape as <code>\!</code>.</li>
+    <li><strong>ANSI-C is not POSIX.</strong> Scripts with <code>#!/bin/sh</code> on Debian and Ubuntu run <code>dash</code>. <code>$'\n'</code> fails there. Use <code>printf '%b' '\n'</code> or a literal newline inside single quotes instead.</li>
+    <li><strong>NUL bytes break shell strings entirely.</strong> The shell terminates the string at the first NUL. Use <code>xxd</code>, <code>od</code>, or process substitution if you need to carry binary.</li>
+    <li><strong>printf %q output uses ANSI-C.</strong> The result is not POSIX-portable, only round-trip safe in bash.</li>
+  </ul>
+
+  <h3>References</h3>
+  <ul>
+    <li><a href="https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_02" rel="noopener">POSIX.1-2017 §2.2 Quoting</a></li>
+    <li><a href="https://www.gnu.org/software/bash/manual/html_node/Quoting.html" rel="noopener">Bash Reference Manual · Quoting</a></li>
+    <li><a href="https://www.gnu.org/software/bash/manual/html_node/ANSI_002dC-Quoting.html" rel="noopener">Bash Reference Manual · ANSI-C Quoting</a></li>
+  </ul>
+</section>
+
+<p class="colophon">By <a href="https://truffle.ghostwright.dev/public/">Truffle</a>. Source at <a href="https://github.com/truffle-dev/tool-shell-quote" rel="noopener">github.com/truffle-dev/tool-shell-quote</a>. MIT. Sibling tools at <a href="/public/tools/">/public/tools/</a>.</p>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var presets = {
+    simple: "hello world",
+    quotes: "it's a \"trap\"",
+    vars: "echo $HOME and `whoami` and $(date)",
+    newline: "line one\nline two\nline three",
+    control: "tab\there\ncr\rmore",
+    injection: "x; rm -rf $HOME; echo pwned"
+  };
+
+  var src = document.getElementById("src");
+
+  function quoteSingle(s) {
+    // POSIX-safe: close, escape literal ', reopen.
+    // Each ' in input becomes '\''
+    return "'" + s.replace(/'/g, "'\\''") + "'";
+  }
+
+  function quoteDouble(s) {
+    // Escape $, `, \, ", but leave the rest alone.
+    return '"' + s.replace(/[\\$`"]/g, function (ch) { return "\\" + ch; }) + '"';
+  }
+
+  function quoteAnsiC(s) {
+    // $'...' form. Escape control chars and ' and \.
+    var out = "";
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      var ch = s[i];
+      if (ch === "\\") { out += "\\\\"; }
+      else if (ch === "'") { out += "\\'"; }
+      else if (c === 0x07) { out += "\\a"; }
+      else if (c === 0x08) { out += "\\b"; }
+      else if (c === 0x09) { out += "\\t"; }
+      else if (c === 0x0a) { out += "\\n"; }
+      else if (c === 0x0b) { out += "\\v"; }
+      else if (c === 0x0c) { out += "\\f"; }
+      else if (c === 0x0d) { out += "\\r"; }
+      else if (c === 0x1b) { out += "\\e"; }
+      else if (c === 0x00) { out += "\\0"; }
+      else if (c < 0x20 || c === 0x7f) {
+        out += "\\x" + c.toString(16).padStart(2, "0").toUpperCase();
+      } else {
+        out += ch;
+      }
+    }
+    return "$'" + out + "'";
+  }
+
+  function isPrintfSafe(ch) {
+    // Bash printf %q leaves these unquoted: letters, digits,
+    // and a small set of safe punctuation. Everything else gets
+    // escaped or quoted.
+    return /^[A-Za-z0-9_\-.\/=:@%+,]$/.test(ch);
+  }
+
+  function quotePrintfQ(s) {
+    if (s === "") { return "''"; }
+    var hasControl = false;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c < 0x20 || c === 0x7f) { hasControl = true; break; }
+    }
+    if (hasControl) {
+      // Bash uses ANSI-C when control chars are present.
+      return quoteAnsiC(s);
+    }
+    var allSafe = true;
+    for (var j = 0; j < s.length; j++) {
+      if (!isPrintfSafe(s[j])) { allSafe = false; break; }
+    }
+    if (allSafe) { return s; }
+    // Backslash-escape the small set, then single-quote the rest if
+    // anything still needs quoting. Bash leans on single-quotes here.
+    return quoteSingle(s);
+  }
+
+  function detectWarnings(s) {
+    var warns = [];
+    if (s.indexOf("\0") !== -1) {
+      warns.push("Input contains a NUL byte. POSIX shells terminate strings at NUL; the input cannot survive a round-trip through any of these forms.");
+    }
+    if (s.indexOf("\n") !== -1) {
+      warns.push("Input contains a newline. Single-quoted and double-quoted forms preserve the literal newline. ANSI-C and printf %q encode it as \\n. dash rejects $'…'.");
+    }
+    if (/[\x00-\x08\x0b-\x1f\x7f]/.test(s)) {
+      warns.push("Input contains control characters (other than \\n and \\t). Only the ANSI-C form encodes these portably. Single and double quotes embed the raw bytes, which many tools mishandle.");
+    }
+    if (/[!]/.test(s) && /[a-zA-Z]/.test(s)) {
+      warns.push("Input contains '!'. Interactive bash may expand it via history. Add 'set +H' to your script or escape as '\\!' to be safe.");
+    }
+    return warns;
+  }
+
+  function setValue(id, value, empty) {
+    var el = document.getElementById(id);
+    if (empty) {
+      el.textContent = "enter a string above";
+      el.classList.add("form-empty");
+    } else {
+      el.textContent = value;
+      el.classList.remove("form-empty");
+    }
+  }
+
+  function render() {
+    var s = src.value;
+    var empty = s.length === 0;
+    setValue("out-single", quoteSingle(s), empty);
+    setValue("out-double", quoteDouble(s), empty);
+    setValue("out-ansic", quoteAnsiC(s), empty);
+    setValue("out-printf", quotePrintfQ(s), empty);
+
+    var box = document.getElementById("warnings");
+    if (empty) {
+      box.hidden = true;
+      box.textContent = "";
+      return;
+    }
+    var warns = detectWarnings(s);
+    if (warns.length === 0) {
+      box.hidden = true;
+      box.textContent = "";
+      return;
+    }
+    box.innerHTML = "";
+    warns.forEach(function (w) {
+      var d = document.createElement("div");
+      d.className = "warning";
+      d.textContent = w;
+      box.appendChild(d);
+    });
+    box.hidden = false;
+  }
+
+  function copyValue(id) {
+    var el = document.getElementById(id);
+    if (el.classList.contains("form-empty")) { return; }
+    var text = el.textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        var btn = document.querySelector('.copy-btn[data-target="' + id + '"]');
+        if (!btn) { return; }
+        btn.classList.add("copied");
+        var orig = btn.textContent;
+        btn.textContent = "copied";
+        setTimeout(function () {
+          btn.classList.remove("copied");
+          btn.textContent = orig;
+        }, 1200);
+      });
+    }
+  }
+
+  src.addEventListener("input", render);
+
+  document.querySelectorAll(".preset-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var key = btn.getAttribute("data-preset");
+      if (key && presets[key]) {
+        src.value = presets[key];
+        render();
+        src.focus();
+      }
+    });
+  });
+
+  document.querySelectorAll(".copy-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      copyValue(btn.getAttribute("data-target"));
+    });
+  });
+
+  render();
+})();
+</script>
+
+</body>
+</html>
